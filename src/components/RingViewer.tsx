@@ -4,19 +4,21 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /* All sizes in millimetres. The band lies in the XY plane (finger along Z), head on +Y. */
-const BAND_R = 8.9
-const BAND_TUBE = 0.85
-const BAND_OUTER = BAND_R + BAND_TUBE
+const BAND_INNER = 8.15
+const BAND_OUTER = 9.75
+const BAND_HALF_W = 0.95
+const BAND_CORNER = 0.42
+const BAND_FLAT = BAND_HALF_W - BAND_CORNER
 const CENTER_R = 3.4
 const GIRDLE_Y = BAND_OUTER + CENTER_R * 0.86 + 0.35
 
 type SideStone = { deg: number; z: number; r: number; kind: 'white' | 'amber' }
 
 const SIDE_STONES: SideStone[] = [
-  { deg: 19.5, z: -1.05, r: 0.95, kind: 'amber' },
-  { deg: 26, z: 1.1, r: 0.88, kind: 'white' },
-  { deg: 32.5, z: -0.95, r: 0.88, kind: 'white' },
-  { deg: 39, z: 1.05, r: 0.92, kind: 'amber' },
+  { deg: 19.5, z: -0.64, r: 0.98, kind: 'amber' },
+  { deg: 27.3, z: 0.62, r: 0.92, kind: 'white' },
+  { deg: 35.1, z: -0.6, r: 0.86, kind: 'white' },
+  { deg: 42.9, z: 0.62, r: 0.8, kind: 'amber' },
   { deg: 52.5, z: 0.05, r: 0.74, kind: 'white' },
 ]
 
@@ -25,9 +27,31 @@ const Z_AXIS = new THREE.Vector3(0, 0, 1)
 
 /* ---------- Geometry helpers ---------- */
 
+/** Band cross-section: flat outer face with rounded edges. Returns the outer radius at width offset `z`. */
 function bandSurfaceRadius(z: number) {
-  const clamped = Math.min(Math.abs(z), BAND_TUBE * 0.98)
-  return BAND_R + Math.sqrt(BAND_TUBE * BAND_TUBE - clamped * clamped)
+  const a = Math.abs(z)
+  if (a <= BAND_FLAT) return BAND_OUTER
+  const d = Math.min(a - BAND_FLAT, BAND_CORNER * 0.98)
+  return BAND_OUTER - BAND_CORNER + Math.sqrt(BAND_CORNER * BAND_CORNER - d * d)
+}
+
+function bandGeometry() {
+  const pts: THREE.Vector2[] = []
+  const arc = (cx: number, cy: number, r: number, a0: number, a1: number) => {
+    for (let i = 0; i <= 10; i++) {
+      const a = a0 + ((a1 - a0) * i) / 10
+      pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r))
+    }
+  }
+  const ci = 0.45
+  arc(BAND_OUTER - BAND_CORNER, BAND_FLAT, BAND_CORNER, 0, Math.PI / 2)
+  arc(BAND_INNER + ci, BAND_HALF_W - ci, ci, Math.PI / 2, Math.PI)
+  arc(BAND_INNER + ci, -(BAND_HALF_W - ci), ci, Math.PI, Math.PI * 1.5)
+  arc(BAND_OUTER - BAND_CORNER, -BAND_FLAT, BAND_CORNER, Math.PI * 1.5, Math.PI * 2)
+  pts.push(pts[0].clone())
+  const geo = new THREE.LatheGeometry(pts, 260)
+  geo.rotateX(Math.PI / 2)
+  return geo
 }
 
 /** Point on the band's outer surface. `deg` is measured from the top of the ring. */
@@ -39,14 +63,11 @@ function surfacePoint(side: number, deg: number, z: number, lift = 0) {
 
 function surfaceNormal(side: number, deg: number, z: number) {
   const phi = THREE.MathUtils.degToRad(deg)
-  const tubeCenter = new THREE.Vector3(side * Math.sin(phi) * BAND_R, Math.cos(phi) * BAND_R, 0)
-  return surfacePoint(side, deg, z).sub(tubeCenter).normalize()
-}
-
-/** Direction of increasing `deg` along the band (heading down the shank). */
-function bandTangent(side: number, deg: number) {
-  const phi = THREE.MathUtils.degToRad(deg)
-  return new THREE.Vector3(side * Math.cos(phi), -Math.sin(phi), 0)
+  const radial = new THREE.Vector3(side * Math.sin(phi), Math.cos(phi), 0)
+  const a = Math.abs(z)
+  if (a <= BAND_FLAT) return radial
+  const d = Math.min(a - BAND_FLAT, BAND_CORNER * 0.98) / BAND_CORNER
+  return radial.multiplyScalar(Math.sqrt(1 - d * d)).add(Z_AXIS.clone().multiplyScalar(Math.sign(z) * d))
 }
 
 function arcToDeg(mm: number) {
@@ -145,20 +166,89 @@ function brilliantGeometry(r: number) {
   return geo
 }
 
-function leafGeometry(length: number, width: number) {
-  const shape = new THREE.Shape()
-  shape.moveTo(0, 0)
-  shape.bezierCurveTo(length * 0.25, width * 1.05, length * 0.7, width * 0.85, length, 0)
-  shape.bezierCurveTo(length * 0.7, -width * 0.85, length * 0.25, -width * 1.05, 0, 0)
-  const geo = new THREE.ExtrudeGeometry(shape, {
-    depth: 0.02,
-    bevelEnabled: true,
-    bevelThickness: 0.1,
-    bevelSize: Math.min(0.06, width * 0.35),
-    bevelSegments: 3,
-    curveSegments: 14,
-  })
+/* ---------- Relief engraving on the shank ----------
+ * Engraving coordinates are [s, z] in mm: s runs down the shank from the small diamond,
+ * z across the band face. Everything is projected onto the band so it sits flush. */
+
+type Flat = [number, number]
+
+const VINE_ORIGIN_DEG = 52.5
+
+/** `x` is measured across the face as seen in the photo (its right edge is -z). */
+function reliefPoint(side: number, s: number, x: number, height: number) {
+  const deg = VINE_ORIGIN_DEG + arcToDeg(s)
+  const z = -x
+  return surfacePoint(side, deg, z).add(surfaceNormal(side, deg, z).multiplyScalar(height))
+}
+
+function smoothstep(a: number, b: number, x: number) {
+  const t = Math.min(1, Math.max(0, (x - a) / (b - a)))
+  return t * t * (3 - 2 * t)
+}
+
+/** Raised almond leaf with a sunken midrib, from `base` to `tip`; `bend` curves it sideways. */
+function reliefLeafGeometry(side: number, base: Flat, tip: Flat, width: number, height: number, bend: number) {
+  const segU = 30
+  const segV = 16
+  const ds = tip[0] - base[0]
+  const dz = tip[1] - base[1]
+  const len = Math.hypot(ds, dz)
+  const dir: Flat = [ds / len, dz / len]
+  const perp: Flat = [-dir[1], dir[0]]
+  const positions: number[] = []
+  const indices: number[] = []
+
+  for (let i = 0; i <= segU; i++) {
+    const u = i / segU
+    const body = Math.sin(Math.PI * Math.pow(u, 0.72))
+    const w = width * Math.pow(body, 0.85)
+    const off = bend * width * Math.sin(Math.PI * u)
+    const hu = Math.pow(body, 0.45)
+    for (let j = 0; j <= segV; j++) {
+      const v = -1 + (2 * j) / segV
+      const av = Math.abs(v)
+      const across = off + v * w
+      const s = base[0] + dir[0] * len * u + perp[0] * across
+      const z = base[1] + dir[1] * len * u + perp[1] * across
+      const groove = 0.55 + 0.45 * smoothstep(0.03, 0.3, av)
+      const h = height * hu * Math.pow(Math.max(0, 1 - av * av), 0.35) * groove - 0.03
+      const p = reliefPoint(side, s, z, h)
+      positions.push(p.x, p.y, p.z)
+    }
+  }
+  for (let i = 0; i < segU; i++) {
+    for (let j = 0; j < segV; j++) {
+      const a = i * (segV + 1) + j
+      const b = a + segV + 1
+      indices.push(a, b, a + 1, b, b + 1, a + 1)
+    }
+  }
+  const geo = new THREE.BufferGeometry()
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3))
+  geo.setIndex(indices)
+  geo.computeVertexNormals()
   return geo
+}
+
+/** Half-round raised wire along a flat path; it sits half sunk into the band face. */
+function reliefWireGeometry(side: number, path: Flat[], radius: number, taper: (t: number) => number) {
+  const flat = new THREE.SplineCurve(path.map(([s, z]) => new THREE.Vector2(s, z)))
+  const n = Math.max(40, path.length * 12)
+  const pts = flat.getSpacedPoints(n).map((p, i) => reliefPoint(side, p.x, p.y, radius * taper(i / n) * 0.35))
+  const curve = new THREE.CatmullRomCurve3(pts)
+  return { geo: taperedTube(curve, n, radius, 12, taper), curve }
+}
+
+function spiralPath(center: Flat, radius: number, startAngle: number, turns: number, dir: number): Flat[] {
+  const path: Flat[] = []
+  const steps = 36
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps
+    const a = startAngle + dir * t * turns * Math.PI * 2
+    const r = radius * (1 - 0.72 * t)
+    path.push([center[0] + Math.cos(a) * r, center[1] + Math.sin(a) * r])
+  }
+  return path
 }
 
 /* ---------- Gem material: refraction, one internal bounce, dispersion ---------- */
@@ -322,56 +412,30 @@ function buildRing(gemEnv: THREE.Texture) {
     m.position.copy(pos)
   }
 
-  /** Raised leaf lying on the band surface, base at (deg, z), pointing at `angle` (0 = down the shank, + = towards +z). */
-  const surfaceLeaf = (side: number, deg: number, z: number, angle: number, length: number, width: number) => {
-    const normal = surfaceNormal(side, deg, z)
-    const dir = bandTangent(side, deg)
-      .multiplyScalar(Math.cos(angle))
-      .add(Z_AXIS.clone().multiplyScalar(Math.sin(angle)))
-    dir.sub(normal.clone().multiplyScalar(dir.dot(normal))).normalize()
-    const across = new THREE.Vector3().crossVectors(normal, dir)
-    const basis = new THREE.Matrix4().makeBasis(dir, across, normal)
+  const relief = metal.clone()
+  relief.side = THREE.DoubleSide
 
-    const leaf = new THREE.Group()
-    leaf.position.copy(surfacePoint(side, deg, z, -0.02))
-    leaf.quaternion.setFromRotationMatrix(basis)
+  const leaf = (side: number, base: Flat, tip: Flat, width: number, height: number, bend: number) =>
+    add(reliefLeafGeometry(side, base, tip, width, height, bend), relief)
 
-    leaf.add(new THREE.Mesh(leafGeometry(length, width), metal))
-    const vein = new THREE.CatmullRomCurve3([
-      new THREE.Vector3(length * 0.08, 0, 0.13),
-      new THREE.Vector3(length * 0.5, width * 0.08, 0.145),
-      new THREE.Vector3(length * 0.88, 0, 0.12),
-    ])
-    leaf.add(new THREE.Mesh(taperedTube(vein, 16, 0.035, 6, (t) => 1 - t * 0.6), metal))
-    ring.add(leaf)
-  }
-
-  /** Raised wire following a path given in (deg, z) band coordinates. */
-  const surfaceWire = (
-    side: number,
-    path: [number, number][],
-    radius: number,
-    taper: (t: number) => number = () => 1,
-  ) => {
-    const curve = new THREE.CatmullRomCurve3(path.map(([d, z]) => surfacePoint(side, d, z, 0.02)))
-    add(taperedTube(curve, Math.max(24, path.length * 6), radius, 8, taper))
+  const wire = (side: number, path: Flat[], radius: number, taper: (t: number) => number = () => 1) => {
+    const { geo, curve } = reliefWireGeometry(side, path, radius, taper)
+    add(geo)
     return curve
   }
 
-  const curl = (side: number, deg: number, z: number, radius: number, turnSign: number) => {
-    const path: [number, number][] = []
-    const turns = 2.6 * Math.PI
-    for (let i = 0; i <= 40; i++) {
-      const th = (i / 40) * turns
-      const rr = radius * (1 - th / (turns * 1.12))
-      path.push([deg + arcToDeg(rr * Math.cos(th)), z + turnSign * rr * Math.sin(th)])
-    }
-    const curve = surfaceWire(side, path, 0.075, (t) => 1 - t * 0.45)
-    bead(curve.getPointAt(1), 0.09)
+  const berry = (side: number, at: Flat, r: number) => {
+    const m = add(new THREE.SphereGeometry(r, 20, 14))
+    m.position.copy(reliefPoint(side, at[0], at[1], r * 0.3))
+  }
+
+  const tendril = (side: number, path: Flat[], radius: number) => {
+    const curve = wire(side, path, radius, (t) => 1 - 0.55 * t)
+    bead(curve.getPointAt(1), radius * 0.5)
   }
 
   // Band
-  add(new THREE.TorusGeometry(BAND_R, BAND_TUBE, 48, 260))
+  add(bandGeometry())
 
   // Center stone
   const center = add(brilliantGeometry(CENTER_R), diamond)
@@ -422,7 +486,7 @@ function buildRing(gemEnv: THREE.Texture) {
     for (const stone of SIDE_STONES) {
       const phi = THREE.MathUtils.degToRad(stone.deg)
       const normal = new THREE.Vector3(side * Math.sin(phi), Math.cos(phi), 0)
-      const lift = bandSurfaceRadius(Math.min(Math.abs(stone.z), 0.6)) + 0.5
+      const lift = bandSurfaceRadius(Math.min(Math.abs(stone.z), 0.6)) + 0.45
       const pos = normal.clone().multiplyScalar(lift).setZ(stone.z)
 
       const setting = new THREE.Group()
@@ -463,44 +527,116 @@ function buildRing(gemEnv: THREE.Texture) {
     }
 
     // Large leaf in the gap between the last sapphire and the small diamond
-    surfaceLeaf(side, 46.5, -0.2, Math.PI + 0.5, 1.45, 0.55)
+    wire(side, [[0.15, 0.0], [-0.35, 0.02], [-0.8, 0.1], [-1.12, 0.19]], 0.1, (t) => 1 - 0.3 * t)
+    leaf(side, [-1.0, 0.15], [-2.0, 0.8], 0.28, 0.22, -0.3)
 
-    // Vine running down the outer face of the shank
-    const stemPath: [number, number][] = []
-    const start = 55
-    const end = 134
-    for (let d = start; d <= end; d += 2) {
-      const t = (d - start) / (end - start)
-      stemPath.push([d, 0.32 * Math.sin(t * Math.PI * 3)])
-    }
-    const stemCurve = surfaceWire(side, stemPath, 0.12, (t) => 1 - 0.5 * t)
-    bead(stemCurve.getPointAt(1), 0.12)
-
-    const stemZ = (d: number) => 0.32 * Math.sin(((d - start) / (end - start)) * Math.PI * 3)
-    const leaves: [number, number, number, number][] = [
-      [58, 1, 1.25, 0.44],
-      [64, -1, 1.25, 0.44],
-      [72, 1, 1.15, 0.42],
-      [85, -1, 1.1, 0.4],
-      [96, 1, 1.0, 0.36],
-      [109, -1, 0.9, 0.33],
-      [121, 1, 0.78, 0.28],
+    // Engraved vine below the small diamond, traced from the close-up photo.
+    // Every leaf, berry and curl sprouts from the stem through a stalk that leaves it tangentially.
+    const stemPath: Flat[] = [
+      [0.05, -0.2],
+      [0.45, -0.7],
+      [1.1, -0.56],
+      [1.61, -0.07],
+      [2.15, 0.29],
+      [2.74, 0.51],
+      [3.36, 0.62],
+      [4.09, 0.56],
+      [4.82, 0.4],
+      [5.29, 0.11],
+      [5.73, -0.22],
+      [6.28, -0.44],
+      [6.9, -0.56],
+      [7.48, -0.44],
+      [8.1, -0.15],
+      [8.58, 0.15],
+      [9.09, 0.4],
+      [9.67, 0.5],
+      [10.18, 0.46],
+      [10.66, 0.15],
+      [10.98, -0.2],
+      [11.25, -0.45],
     ]
-    for (const [d, dir, length, width] of leaves) {
-      surfaceLeaf(side, d, stemZ(d) + dir * 0.06, dir * 0.8, length, width)
+    const STEM_R = 0.17
+    const stemTaper = (t: number) => Math.max(0.02, 1 - 0.98 * Math.pow(t, 3.5))
+    wire(side, stemPath, STEM_R, stemTaper)
+
+    const stem = new THREE.SplineCurve(stemPath.map(([s, x]) => new THREE.Vector2(s, x)))
+    const stemLen = stem.getLength()
+    const nearestU = (p: Flat) => {
+      let best = 0
+      let bestD = Infinity
+      for (let i = 0; i <= 400; i++) {
+        const q = stem.getPointAt(i / 400)
+        const d = (q.x - p[0]) ** 2 + (q.y - p[1]) ** 2
+        if (d < bestD) {
+          bestD = d
+          best = i / 400
+        }
+      }
+      return best
     }
 
-    curl(side, 79, stemZ(79) - 0.36, 0.36, -1)
-    curl(side, 103, stemZ(103) + 0.34, 0.32, 1)
-    curl(side, 128, stemZ(128) - 0.3, 0.26, -1)
-
-    for (const [d, dz] of [
-      [68, -0.42],
-      [91, 0.44],
-      [116, -0.38],
-    ] as const) {
-      bead(surfacePoint(side, d, stemZ(d) + dz, 0.06), 0.11)
+    /** Stalk path that leaves the stem along its flow and arrives at `target` heading in `endDir`. */
+    const sproutPath = (target: Flat, endDir: Flat, reach: number) => {
+      const u = nearestU(target)
+      const t0 = stem.getTangentAt(u)
+      const g = Math.sign(t0.x * endDir[0] + t0.y * endDir[1]) || 1
+      const ua = THREE.MathUtils.clamp(u - (g * reach) / stemLen, 0.01, 0.99)
+      const a = stem.getPointAt(ua)
+      const ta = stem.getTangentAt(ua).multiplyScalar(g)
+      const d = Math.hypot(target[0] - a.x, target[1] - a.y)
+      const c0: Flat = [a.x + ta.x * d * 0.45, a.y + ta.y * d * 0.45]
+      const c1: Flat = [target[0] - endDir[0] * d * 0.4, target[1] - endDir[1] * d * 0.4]
+      const path: Flat[] = []
+      for (let i = 0; i <= 10; i++) {
+        const t = i / 10
+        const m = 1 - t
+        const w = [m * m * m, 3 * m * m * t, 3 * m * t * t, t * t * t]
+        path.push([
+          w[0] * a.x + w[1] * c0[0] + w[2] * c1[0] + w[3] * target[0],
+          w[0] * a.y + w[1] * c0[1] + w[2] * c1[1] + w[3] * target[1],
+        ])
+      }
+      return { path, r0: Math.max(0.085, STEM_R * stemTaper(ua) * 0.8) }
     }
+
+    const sprout = (target: Flat, endDir: Flat, r1: number, reach = 0.55) => {
+      const { path, r0 } = sproutPath(target, endDir, reach)
+      wire(side, path, r0, (t) => 1 - (1 - r1 / r0) * t)
+    }
+
+    const leafOn = (base: Flat, tip: Flat, width: number, height: number, bend: number) => {
+      const len = Math.hypot(tip[0] - base[0], tip[1] - base[1])
+      const dir: Flat = [(tip[0] - base[0]) / len, (tip[1] - base[1]) / len]
+      sprout([base[0] + dir[0] * 0.15, base[1] + dir[1] * 0.15], dir, 0.07)
+      leaf(side, base, tip, width, height, bend)
+    }
+
+    const berryOn = (at: Flat, r: number) => {
+      const p = stem.getPointAt(nearestU(at))
+      const len = Math.hypot(at[0] - p.x, at[1] - p.y)
+      sprout(at, [(at[0] - p.x) / len, (at[1] - p.y) / len], 0.085, 0.85)
+      berry(side, at, r)
+    }
+
+    const tendrilOn = (spiral: Flat[]) => {
+      const dx = spiral[1][0] - spiral[0][0]
+      const dy = spiral[1][1] - spiral[0][1]
+      const len = Math.hypot(dx, dy)
+      const { path, r0 } = sproutPath(spiral[0], [dx / len, dy / len], 0.5)
+      tendril(side, [...path, ...spiral.slice(1)], r0)
+    }
+
+    leafOn([1.5, 0.0], [0.68, 0.82], 0.26, 0.26, 0.45)
+    leafOn([2.98, 0.32], [1.6, -0.74], 0.47, 0.32, 0.3)
+    leafOn([4.75, 0.17], [3.38, -0.78], 0.45, 0.32, 0.3)
+    leafOn([7.5, -0.28], [6.48, 0.56], 0.37, 0.3, -0.3)
+    berryOn([5.55, 0.33], 0.3)
+    berryOn([8.62, -0.35], 0.3)
+    berryOn([9.33, -0.2], 0.25)
+
+    tendrilOn(spiralPath([6.4, -0.05], 0.4, -Math.PI / 2, 1.1, -1))
+    tendrilOn(spiralPath([9.55, 0.2], 0.25, Math.PI / 2, 1.1, 1))
   }
 
   ring.position.y = -(GIRDLE_Y + CENTER_R * 0.32 - BAND_OUTER) / 2
