@@ -56,7 +56,7 @@ function Dashboard({
   const [showDeleted, setShowDeleted] = useState(false)
 
   return (
-    <div className="mx-auto min-h-screen max-w-xl px-4 pb-28 pt-5 sm:px-6">
+    <div className="mx-auto min-h-screen max-w-xl px-4 pb-28 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6">
       <header className="mb-6 flex items-center justify-between">
         <button type="button" onClick={() => setTab('home')} className="text-start">
           <p className="font-display text-2xl text-[var(--emerald-deep)]">בר & ענבר</p>
