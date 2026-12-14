@@ -1,12 +1,20 @@
-import { useMemo, useState } from 'react'
+import { useState } from 'react'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExpenseFormModal } from './components/ExpenseFormModal'
 import { ExpensesTable } from './components/ExpensesTable'
+import { GuestFormModal } from './components/GuestFormModal'
+import { GuestsSummary } from './components/GuestsSummary'
+import { GuestsTable } from './components/GuestsTable'
+import { HomePage } from './components/HomePage'
 import { LoginPage } from './components/LoginPage'
 import { SummaryCards } from './components/SummaryCards'
 import { AuthProvider, useAuth } from './hooks/useAuth'
 import { useExpenses } from './hooks/useExpenses'
-import { shortEmail } from './lib/format'
+import { useGuests } from './hooks/useGuests'
 import type { Expense, ExpenseFormValues } from './types/expense'
+import { guestFullName, type Guest, type GuestFormValues } from './types/guest'
+
+type Tab = 'home' | 'expenses' | 'guests'
 
 export default function App() {
   return (
@@ -21,8 +29,9 @@ function AppShell() {
 
   if (authLoading) {
     return (
-      <div className="flex min-h-screen items-center justify-center text-[var(--muted)]">
-        טוען…
+      <div className="flex min-h-screen flex-col items-center justify-center gap-3 text-[var(--muted)]">
+        <div className="h-10 w-10 animate-pulse rounded-2xl bg-[var(--emerald)]/20" />
+        <p>טוען…</p>
       </div>
     )
   }
@@ -31,21 +40,93 @@ function AppShell() {
     return <LoginPage />
   }
 
-  return <Dashboard userId={user.id} email={user.email ?? ''} onSignOut={() => void signOut()} />
+  return <Dashboard userId={user.id} onSignOut={() => void signOut()} />
 }
 
 function Dashboard({
   userId,
-  email,
   onSignOut,
 }: {
   userId: string
-  email: string
   onSignOut: () => void
 }) {
-  const [showArchived, setShowArchived] = useState(false)
+  const [tab, setTab] = useState<Tab>('home')
+  const [showDeleted, setShowDeleted] = useState(false)
+
+  return (
+    <div className="mx-auto min-h-screen max-w-xl px-4 pb-28 pt-5 sm:px-6">
+      <header className="mb-6 flex items-center justify-between">
+        <button type="button" onClick={() => setTab('home')} className="text-start">
+          <p className="font-display text-2xl text-[var(--emerald-deep)]">בר & ענבר</p>
+        </button>
+        <button type="button" onClick={onSignOut} className="text-sm text-[var(--muted)]">
+          התנתקות
+        </button>
+      </header>
+
+      {tab === 'home' && (
+        <HomePage onOpenBudget={() => setTab('expenses')} onOpenGuests={() => setTab('guests')} />
+      )}
+      {tab === 'expenses' && <ExpensesPage userId={userId} showDeleted={showDeleted} />}
+      {tab === 'guests' && <GuestsPage userId={userId} showDeleted={showDeleted} />}
+
+      {tab !== 'home' && (
+        <button
+          type="button"
+          onClick={() => setShowDeleted((v) => !v)}
+          className="mt-6 text-sm text-[var(--muted)] underline-offset-4 hover:underline"
+        >
+          {showDeleted ? 'הסתר מחוקים' : 'הצג מחוקים'}
+        </button>
+      )}
+
+      <nav className="app-nav">
+        <TabButton active={tab === 'home'} onClick={() => setTab('home')}>
+          בית
+        </TabButton>
+        <TabButton active={tab === 'expenses'} onClick={() => setTab('expenses')}>
+          תקציב
+        </TabButton>
+        <TabButton active={tab === 'guests'} onClick={() => setTab('guests')}>
+          אורחים
+        </TabButton>
+      </nav>
+    </div>
+  )
+}
+
+function TabButton({
+  active,
+  onClick,
+  children,
+}: {
+  active: boolean
+  onClick: () => void
+  children: React.ReactNode
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      className={`min-w-20 rounded-full px-4 py-2.5 text-sm font-semibold ${
+        active ? 'bg-[var(--emerald)] text-white' : 'text-[var(--ink-soft)]'
+      }`}
+    >
+      {children}
+    </button>
+  )
+}
+
+function ExpensesPage({
+  userId,
+  showDeleted,
+}: {
+  userId: string
+  showDeleted: boolean
+}) {
   const [modalOpen, setModalOpen] = useState(false)
   const [editing, setEditing] = useState<Expense | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Expense | null>(null)
 
   const {
     expenses,
@@ -53,22 +134,10 @@ function Dashboard({
     error,
     createExpense,
     updateExpense,
+    setDeposit,
     archiveExpense,
     restoreExpense,
-  } = useExpenses(showArchived)
-
-  const emailByUserId = useMemo(() => {
-    const map: Record<string, string> = { [userId]: shortEmail(email) }
-    for (const expense of expenses) {
-      if (expense.updated_by && !map[expense.updated_by]) {
-        map[expense.updated_by] = 'בן/בת הזוג'
-      }
-      if (expense.created_by && !map[expense.created_by]) {
-        map[expense.created_by] = 'בן/בת הזוג'
-      }
-    }
-    return map
-  }, [expenses, userId, email])
+  } = useExpenses(showDeleted)
 
   async function handleSubmit(values: ExpenseFormValues) {
     if (editing) {
@@ -79,52 +148,21 @@ function Dashboard({
   }
 
   return (
-    <div className="mx-auto min-h-screen max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
-      <header className="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-        <div>
-          <p className="text-sm font-medium text-[var(--gold)]">תכנון משותף</p>
-          <h1 className="font-display mt-1 text-4xl text-[var(--leaf-deep)] sm:text-5xl">
-            תקציב החתונה
-          </h1>
-          <p className="mt-2 text-[var(--ink-soft)]">מחוברים כ־{email}</p>
-        </div>
-        <div className="flex flex-wrap items-center gap-3">
-          <label className="inline-flex cursor-pointer items-center gap-2 rounded-full border border-[var(--line)] bg-white/60 px-4 py-2 text-sm">
-            <input
-              type="checkbox"
-              checked={showArchived}
-              onChange={(e) => setShowArchived(e.target.checked)}
-              className="accent-[var(--leaf)]"
-            />
-            הצג בארכיון
-          </label>
-          <button
-            type="button"
-            onClick={onSignOut}
-            className="rounded-full border border-[var(--line)] bg-white/60 px-4 py-2 text-sm hover:bg-white"
-          >
-            התנתקות
-          </button>
-        </div>
-      </header>
-
-      <div className="grid gap-6">
+    <>
+      <div className="grid gap-5 sm:gap-6">
         <SummaryCards expenses={expenses} />
 
         {error && (
-          <div className="rounded-2xl border border-[var(--blush)]/40 bg-[#f8ebe7] px-4 py-3 text-[var(--blush)]">
+          <div className="animate-fade-in rounded-2xl border border-[var(--coral)]/30 bg-[#f8ebe7] px-4 py-3 text-[var(--coral)]">
             שגיאה בטעינת ההוצאות: {error}
           </div>
         )}
 
         {loading ? (
-          <div className="rounded-3xl border border-[var(--line)] bg-white/50 px-6 py-16 text-center text-[var(--muted)]">
-            טוען הוצאות…
-          </div>
+          <LoadingPanel label="טוען הוצאות…" />
         ) : (
           <ExpensesTable
             expenses={expenses}
-            emailByUserId={emailByUserId}
             onAdd={() => {
               setEditing(null)
               setModalOpen(true)
@@ -133,13 +171,12 @@ function Dashboard({
               setEditing(expense)
               setModalOpen(true)
             }}
-            onArchive={(expense) => {
-              if (confirm(`לארכב את "${expense.name}"?`)) {
-                void archiveExpense(expense.id, userId)
-              }
-            }}
+            onDelete={(expense) => setPendingDelete(expense)}
             onRestore={(expense) => {
               void restoreExpense(expense.id, userId)
+            }}
+            onSetDeposit={async (expenseId, amount) => {
+              await setDeposit(expenseId, amount, userId)
             }}
           />
         )}
@@ -154,6 +191,126 @@ function Dashboard({
         }}
         onSubmit={handleSubmit}
       />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="מחיקת הוצאה"
+        message={
+          pendingDelete
+            ? `למחוק את "${pendingDelete.name}"? אפשר יהיה לשחזר דרך "הצג מחוקים".`
+            : ''
+        }
+        confirmLabel="מחק"
+        cancelLabel="ביטול"
+        danger
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          const id = pendingDelete.id
+          setPendingDelete(null)
+          void archiveExpense(id, userId)
+        }}
+      />
+    </>
+  )
+}
+
+function GuestsPage({ userId, showDeleted }: { userId: string; showDeleted: boolean }) {
+  const [modalOpen, setModalOpen] = useState(false)
+  const [editing, setEditing] = useState<Guest | null>(null)
+  const [pendingDelete, setPendingDelete] = useState<Guest | null>(null)
+
+  const {
+    guests,
+    loading,
+    error,
+    createGuest,
+    updateGuest,
+    deleteGuest,
+    restoreGuest,
+  } = useGuests(showDeleted)
+
+  async function handleSubmit(values: GuestFormValues) {
+    if (editing) {
+      await updateGuest(editing.id, values, userId)
+    } else {
+      await createGuest(values, userId)
+    }
+  }
+
+  return (
+    <>
+      <div className="grid gap-5 sm:gap-6">
+        <GuestsSummary guests={guests} />
+
+        {error && (
+          <div className="animate-fade-in rounded-2xl border border-[var(--coral)]/30 bg-[#f8ebe7] px-4 py-3 text-[var(--coral)]">
+            שגיאה בטעינת האורחים: {error}
+            {error.toLowerCase().includes('relation') || error.toLowerCase().includes('does not exist')
+              ? ' — הריצו את supabase/guests.sql ב־Supabase SQL Editor.'
+              : ''}
+          </div>
+        )}
+
+        {loading ? (
+          <LoadingPanel label="טוען אורחים…" />
+        ) : (
+          <GuestsTable
+            guests={guests}
+            onAdd={() => {
+              setEditing(null)
+              setModalOpen(true)
+            }}
+            onEdit={(guest) => {
+              setEditing(guest)
+              setModalOpen(true)
+            }}
+            onDelete={(guest) => setPendingDelete(guest)}
+            onRestore={(guest) => {
+              void restoreGuest(guest.id, userId)
+            }}
+          />
+        )}
+      </div>
+
+      <GuestFormModal
+        open={modalOpen}
+        initial={editing}
+        onClose={() => {
+          setModalOpen(false)
+          setEditing(null)
+        }}
+        onSubmit={handleSubmit}
+      />
+
+      <ConfirmDialog
+        open={Boolean(pendingDelete)}
+        title="מחיקת אורח"
+        message={
+          pendingDelete
+            ? `למחוק את "${guestFullName(pendingDelete)}"? אפשר יהיה לשחזר דרך "הצג מחוקים".`
+            : ''
+        }
+        confirmLabel="מחק"
+        cancelLabel="ביטול"
+        danger
+        onCancel={() => setPendingDelete(null)}
+        onConfirm={() => {
+          if (!pendingDelete) return
+          const id = pendingDelete.id
+          setPendingDelete(null)
+          void deleteGuest(id, userId)
+        }}
+      />
+    </>
+  )
+}
+
+function LoadingPanel({ label }: { label: string }) {
+  return (
+    <div className="surface-panel rounded-[1.75rem] px-6 py-16 text-center text-[var(--muted)]">
+      <div className="mx-auto mb-3 h-8 w-8 animate-pulse rounded-xl bg-[var(--emerald)]/20" />
+      {label}
     </div>
   )
 }

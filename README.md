@@ -46,9 +46,16 @@ npm run dev
 ## Features
 
 - Google sign-in (only the two allowlisted emails)
-- Summary: estimated, agreed, paid, remaining (₪)
-- Expenses table: add / edit / archive, search, filter, sort, totals
-- Soft archive via `archived_at`
+- **Expenses:** agreed / paid / remaining (₪), add / edit / delete, search, sort
+- **Guests:** sides (Bar family / Inbar family / friends), RSVP, party size, kids, phone
+- Soft delete with restore
+
+### Extra tables
+
+After the main schema, also run in the SQL Editor:
+
+- [`supabase/guests.sql`](supabase/guests.sql)
+- [`supabase/expense_items.sql`](supabase/expense_items.sql) — sub-expenses / line items
 
 ## Notes
 

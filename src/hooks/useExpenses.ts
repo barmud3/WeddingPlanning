@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase } from '../lib/supabase'
-import type { Expense, ExpenseFormValues } from '../types/expense'
+import { type Expense, type ExpenseFormValues } from '../types/expense'
 
 export function useExpenses(includeArchived: boolean) {
   const [expenses, setExpenses] = useState<Expense[]>([])
@@ -11,10 +11,7 @@ export function useExpenses(includeArchived: boolean) {
     setLoading(true)
     setError(null)
 
-    let query = supabase
-      .from('expenses')
-      .select('*')
-      .order('created_at', { ascending: false })
+    let query = supabase.from('expenses').select('*').order('created_at', { ascending: false })
 
     if (!includeArchived) {
       query = query.is('archived_at', null)
@@ -25,9 +22,11 @@ export function useExpenses(includeArchived: boolean) {
     if (fetchError) {
       setError(fetchError.message)
       setExpenses([])
-    } else {
-      setExpenses((data as Expense[]) ?? [])
+      setLoading(false)
+      return
     }
+
+    setExpenses((data as Expense[]) ?? [])
     setLoading(false)
   }, [includeArchived])
 
@@ -39,13 +38,10 @@ export function useExpenses(includeArchived: boolean) {
     async (values: ExpenseFormValues, userId: string) => {
       const { error: insertError } = await supabase.from('expenses').insert({
         name: values.name.trim(),
-        category: values.category,
-        supplier: values.supplier.trim(),
-        estimated_cost: values.estimated_cost,
+        supplier: '',
         final_cost: values.final_cost,
-        amount_paid: values.amount_paid,
-        due_date: values.due_date || null,
-        status: values.status,
+        amount_paid: 0,
+        due_date: null,
         notes: values.notes.trim(),
         created_by: userId,
         updated_by: userId,
@@ -58,17 +54,16 @@ export function useExpenses(includeArchived: boolean) {
 
   const updateExpense = useCallback(
     async (id: string, values: ExpenseFormValues, userId: string) => {
+      const currentPaid = Number(expenses.find((expense) => expense.id === id)?.amount_paid ?? 0)
+      const deposit = Math.min(currentPaid, Number(values.final_cost) || 0)
       const { error: updateError } = await supabase
         .from('expenses')
         .update({
           name: values.name.trim(),
-          category: values.category,
-          supplier: values.supplier.trim(),
-          estimated_cost: values.estimated_cost,
+          supplier: '',
           final_cost: values.final_cost,
-          amount_paid: values.amount_paid,
-          due_date: values.due_date || null,
-          status: values.status,
+          amount_paid: deposit,
+          due_date: null,
           notes: values.notes.trim(),
           updated_by: userId,
         })
@@ -76,7 +71,24 @@ export function useExpenses(includeArchived: boolean) {
       if (updateError) throw updateError
       await refresh()
     },
-    [refresh],
+    [expenses, refresh],
+  )
+
+  const setDeposit = useCallback(
+    async (id: string, amount: number, userId: string) => {
+      const total = Number(expenses.find((expense) => expense.id === id)?.final_cost ?? 0)
+      const deposit = Math.min(Math.max(0, Number(amount) || 0), total)
+      const { error: updateError } = await supabase
+        .from('expenses')
+        .update({
+          amount_paid: deposit,
+          updated_by: userId,
+        })
+        .eq('id', id)
+      if (updateError) throw updateError
+      await refresh()
+    },
+    [expenses, refresh],
   )
 
   const archiveExpense = useCallback(
@@ -116,6 +128,7 @@ export function useExpenses(includeArchived: boolean) {
     refresh,
     createExpense,
     updateExpense,
+    setDeposit,
     archiveExpense,
     restoreExpense,
   }

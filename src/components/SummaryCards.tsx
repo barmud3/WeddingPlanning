@@ -6,47 +6,27 @@ type Props = {
 }
 
 export function SummaryCards({ expenses }: Props) {
-  const active = expenses.filter((e) => !e.archived_at && e.status !== 'cancelled')
-
-  const totalEstimated = sum(active.map((e) => e.estimated_cost))
-  const totalAgreed = sum(active.map((e) => e.final_cost))
-  const totalPaid = sum(active.map((e) => e.amount_paid))
-  const remaining = totalAgreed - totalPaid
-
-  const cards = [
-    { label: 'סה״כ משוער', value: totalEstimated },
-    { label: 'סה״כ מוסכם', value: totalAgreed },
-    { label: 'שולם', value: totalPaid },
-    { label: 'יתרה לתשלום', value: remaining, emphasize: true },
-  ]
+  const active = expenses.filter((e) => !e.archived_at)
+  const total = active.reduce((acc, expense) => acc + Number(expense.final_cost || 0), 0)
+  const deposits = active.reduce((acc, expense) => acc + Number(expense.amount_paid || 0), 0)
+  const remaining = Math.max(0, total - deposits)
 
   return (
-    <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-      {cards.map((card) => (
-        <article
-          key={card.label}
-          className={`rounded-2xl border border-[var(--line)] px-5 py-4 ${
-            card.emphasize
-              ? 'bg-[var(--leaf)] text-white shadow-[var(--shadow)]'
-              : 'bg-white/70 backdrop-blur-sm'
-          }`}
-        >
-          <p
-            className={`text-sm ${
-              card.emphasize ? 'text-white/80' : 'text-[var(--muted)]'
-            }`}
-          >
-            {card.label}
-          </p>
-          <p className="mt-2 font-display text-3xl tabular-nums tracking-tight">
-            {formatMoney(card.value)}
-          </p>
-        </article>
-      ))}
+    <section className="hero-balance">
+      <p className="text-sm text-white/80">סה״כ הוצאות</p>
+      <p className="font-display mt-1 text-4xl tabular-nums sm:text-5xl">{formatMoney(total)}</p>
+      {deposits > 0 && (
+        <div className="mt-4 grid grid-cols-2 gap-3 border-t border-white/20 pt-4 text-sm">
+          <div>
+            <p className="text-white/75">מקדמות</p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums">{formatMoney(deposits)}</p>
+          </div>
+          <div>
+            <p className="text-white/75">נותר לתשלום</p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums">{formatMoney(remaining)}</p>
+          </div>
+        </div>
+      )}
     </section>
   )
-}
-
-function sum(values: number[]): number {
-  return values.reduce((acc, n) => acc + Number(n || 0), 0)
 }

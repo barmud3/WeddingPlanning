@@ -1,5 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../hooks/useAuth'
+import { CoupleBackdrop, CouplePhoto } from './CouplePhoto'
+import { WeddingCountdown } from './WeddingCountdown'
 
 export function LoginPage() {
   const { signInWithGoogle, unauthorized, signOut } = useAuth()
@@ -19,41 +21,50 @@ export function LoginPage() {
 
   if (unauthorized) {
     return (
-      <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center">
-        <p className="font-display text-3xl text-[var(--leaf-deep)]">אין גישה</p>
-        <p className="mt-3 text-[var(--ink-soft)]">
-          החשבון הזה לא מורשה לצפות בתקציב החתונה.
-        </p>
-        <button
-          type="button"
-          onClick={() => void signOut()}
-          className="mt-8 rounded-full bg-[var(--leaf)] px-6 py-3 text-white transition hover:bg-[var(--leaf-deep)]"
-        >
-          התנתקות
-        </button>
+      <main className="relative flex min-h-screen items-center justify-center px-6">
+        <CoupleBackdrop />
+        <div className="animate-scale-in surface-panel relative z-10 w-full max-w-md rounded-[2rem] p-8 text-center">
+          <p className="font-display text-3xl text-[var(--emerald-deep)]">אין גישה</p>
+          <p className="mt-3 text-[var(--ink-soft)]">
+            החשבון הזה לא מורשה לצפות בתכנון החתונה.
+          </p>
+          <button type="button" onClick={() => void signOut()} className="btn-primary mt-8">
+            התנתקות
+          </button>
+        </div>
       </main>
     )
   }
 
   return (
-    <main className="mx-auto flex min-h-screen max-w-lg flex-col items-center justify-center px-6 text-center">
-      <p className="text-sm font-medium tracking-wide text-[var(--gold)]">פרטי · לשניים בלבד</p>
-      <h1 className="font-display mt-3 text-5xl text-[var(--leaf-deep)] sm:text-6xl">
-        תקציב החתונה
-      </h1>
-      <p className="mt-4 max-w-sm text-[var(--ink-soft)]">
-        מעקב פשוט אחרי הוצאות, תשלומים ויתרות — במקום אחד.
-      </p>
-      <button
-        type="button"
-        disabled={busy}
-        onClick={() => void handleSignIn()}
-        className="mt-10 inline-flex items-center gap-3 rounded-full bg-[var(--leaf)] px-7 py-3.5 text-white shadow-[var(--shadow)] transition hover:bg-[var(--leaf-deep)] disabled:opacity-60"
-      >
-        <GoogleIcon />
-        {busy ? 'פותח Google…' : 'התחברות עם Google'}
-      </button>
-      {error && <p className="mt-4 text-sm text-[var(--blush)]">{error}</p>}
+    <main className="relative flex min-h-screen items-center justify-center px-6 py-12">
+      <CoupleBackdrop />
+      <div className="animate-scale-in surface-panel relative z-10 w-full max-w-md rounded-[2rem] px-8 py-10 text-center sm:px-10">
+        <div className="mx-auto mb-5 flex justify-center">
+          <CouplePhoto size="lg" />
+        </div>
+        <p className="font-display text-xl text-[var(--emerald-deep)] sm:text-2xl">בר & ענבר</p>
+        <p className="mt-2 text-sm font-semibold tracking-[0.18em] text-[var(--champagne)]">
+          פרטי · לשניים בלבד
+        </p>
+        <h1 className="font-display mt-3 text-4xl leading-tight text-[var(--emerald-deep)] sm:text-5xl">
+          החתונה שלנו
+        </h1>
+        <p className="mx-auto mt-4 max-w-sm text-[var(--ink-soft)]">
+          התקציב, האורחים והתכנון — במקום אחד, רק בשבילכם.
+        </p>
+        <WeddingCountdown compact className="mt-7 text-start" />
+        <button
+          type="button"
+          disabled={busy}
+          onClick={() => void handleSignIn()}
+          className="btn-primary mt-7 inline-flex w-full items-center justify-center gap-3 sm:w-auto"
+        >
+          <GoogleIcon />
+          {busy ? 'פותח Google…' : 'התחברות עם Google'}
+        </button>
+        {error && <p className="mt-4 text-sm text-[var(--coral)]">{error}</p>}
+      </div>
     </main>
   )
 }
