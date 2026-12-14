@@ -5,9 +5,10 @@ import { WEDDING_DATE_LABEL } from '../config/wedding'
 type Props = {
   onOpenBudget: () => void
   onOpenGuests: () => void
+  onOpenRing: () => void
 }
 
-export function HomePage({ onOpenBudget, onOpenGuests }: Props) {
+export function HomePage({ onOpenBudget, onOpenGuests, onOpenRing }: Props) {
   return (
     <div className="grid gap-5">
       <section className="flex flex-col items-center px-2 pt-2 text-center">
@@ -30,6 +31,13 @@ export function HomePage({ onOpenBudget, onOpenGuests }: Props) {
           <span>
             <span className="block font-display text-2xl text-[var(--emerald-deep)]">אורחים</span>
             <span className="mt-1 block text-sm text-[var(--muted)]">מי מגיע, מאיזה צד</span>
+          </span>
+          <span aria-hidden className="text-xl text-[var(--emerald)]">‹</span>
+        </button>
+        <button type="button" onClick={onOpenRing} className="home-link">
+          <span>
+            <span className="block font-display text-2xl text-[var(--emerald-deep)]">הטבעת</span>
+            <span className="mt-1 block text-sm text-[var(--muted)]">בתלת מימד, לסובב מכל כיוון</span>
           </span>
           <span aria-hidden className="text-xl text-[var(--emerald)]">‹</span>
         </button>

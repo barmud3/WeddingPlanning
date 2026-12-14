@@ -312,50 +312,6 @@ textarea {
   font-size: 1.35rem;
 }
 
-.countdown-lead {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 0.7rem;
-  margin: 0.45rem 0 0.85rem;
-  color: var(--champagne);
-  font-size: 0.82rem;
-  font-weight: 600;
-  letter-spacing: 0.18em;
-}
-
-.countdown-lead::before,
-.countdown-lead::after {
-  content: '';
-  width: 1.8rem;
-  height: 1px;
-  background: currentColor;
-  opacity: 0.75;
-}
-
-.roll-row {
-  display: flex;
-  direction: ltr;
-  justify-content: center;
-  gap: 0.45rem;
-}
-
-.roll-group {
-  text-align: center;
-}
-
-.roll-card {
-  display: flex;
-  justify-content: center;
-  gap: 0.12rem;
-  border-radius: 0.9rem;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.2), transparent 42%, rgba(21, 74, 60, 0.05)),
-    #f7fbf9;
-  box-shadow: inset 0 0 0 1px rgba(21, 74, 60, 0.08);
-  padding: 0.28rem 0.38rem;
-}
-
 .roll-window {
   --roll-h: 2.55rem;
   position: relative;
@@ -368,12 +324,6 @@ textarea {
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--emerald-deep);
-}
-
-.countdown-compact .roll-window {
-  --roll-h: 2.05rem;
-  width: 0.85rem;
-  font-size: 1.45rem;
 }
 
 .roll-window::after {
@@ -405,16 +355,373 @@ textarea {
   justify-content: center;
 }
 
-.countdown-label {
-  margin: 0.4rem 0 0;
-  font-size: 0.72rem;
+/* Wedding cake countdown: one tier per unit, days at the bottom. */
+.cake {
+  position: relative;
+  display: flex;
+  width: 100%;
+  flex-direction: column;
+  align-items: center;
+  margin-top: 0.6rem;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1.2rem;
+  padding: 3.6em 0 0.4em;
+  font-size: 16px;
+  cursor: pointer;
+  background: radial-gradient(ellipse at 50% 100%, #fbf3e4 0%, rgba(251, 243, 228, 0) 70%);
+  -webkit-tap-highlight-color: transparent;
+}
+
+.countdown-compact .cake {
+  font-size: 13px;
+}
+
+.cake:focus-visible {
+  outline: 3px solid rgba(31, 107, 87, 0.35);
+  outline-offset: 2px;
+}
+
+.cake-sprinkle {
+  position: absolute;
+  top: -0.6rem;
+  width: 0.28rem;
+  height: 0.6rem;
+  border-radius: 9999px;
+  opacity: 0.75;
+  animation: sprinkle-fall 7s linear infinite;
+}
+
+@keyframes sprinkle-fall {
+  from {
+    transform: translateY(0) rotate(0deg);
+  }
+  to {
+    transform: translateY(22rem) rotate(540deg);
+  }
+}
+
+.cake-topper {
+  position: absolute;
+  top: 0.35em;
+  left: 50%;
+  width: 3.4em;
+  translate: -50% 0;
+  transform-origin: 50% 100%;
+  animation: topper-sway 3.2s ease-in-out infinite alternate;
+}
+
+.cake-topper svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.cake-topper .leg line {
+  stroke: #2a2a2a;
+  stroke-width: 2.6;
+  stroke-linecap: round;
+}
+
+@keyframes topper-sway {
+  from {
+    transform: rotate(-3deg);
+  }
+  to {
+    transform: rotate(3deg);
+  }
+}
+
+.cake-heart {
+  position: absolute;
+  top: 1.2em;
+  left: 50%;
+  width: 1.1em;
+  height: 1.1em;
+  color: #e2607a;
+  animation: heart-burst 1.3s ease-out forwards;
+}
+
+.cake-heart svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+@keyframes heart-burst {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, 0) scale(0.4);
+  }
+  20% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx) * 0.3), -0.6em) scale(1.15);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), -3.4em) scale(0.85);
+  }
+}
+
+.cake-tier {
+  --tier-bg: #fffaf1;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6em;
+  height: 3.3em;
+  border-radius: 0.7em 0.7em 0.35em 0.35em;
+  background:
+    linear-gradient(90deg, rgba(0, 0, 0, 0.045), transparent 18%, transparent 82%, rgba(0, 0, 0, 0.045)),
+    var(--tier-bg);
+  box-shadow:
+    inset 0 -0.3em 0 rgba(154, 123, 60, 0.12),
+    0 0.25em 0.6em rgba(20, 36, 31, 0.08);
+  transform-origin: 50% 100%;
+}
+
+.cake-tier + .cake-tier {
+  margin-top: -0.1em;
+}
+
+.cake-tier::before {
+  content: '';
+  position: absolute;
+  inset-inline: 0;
+  top: 0;
+  height: 0.75em;
+  border-radius: 0.7em 0.7em 0 0;
+  background:
+    radial-gradient(circle at 50% 0, #ffffff 0.42em, transparent 0.44em) 0 0 / 1.1em 0.75em repeat-x,
+    linear-gradient(#ffffff, #ffffff) 0 0 / 100% 0.3em no-repeat;
+  filter: drop-shadow(0 1px 0 rgba(154, 123, 60, 0.12));
+}
+
+.cake-tier::after {
+  content: '';
+  position: absolute;
+  inset-inline: 0.5em;
+  bottom: 0.3em;
+  height: 0.32em;
+  background: radial-gradient(circle, #e8cf93 0.11em, transparent 0.13em) 0 50% / 0.5em 100% repeat-x;
+}
+
+.cake-tier-seconds {
+  --tier-bg: #fdecea;
+  width: 7.6em;
+}
+
+.cake-tier-minutes {
+  --tier-bg: #fffaf1;
+  width: 10.4em;
+}
+
+.cake-tier-hours {
+  --tier-bg: #eef6f1;
+  width: 13.2em;
+}
+
+.cake-tier-days {
+  --tier-bg: #fffaf1;
+  width: 16em;
+  height: 3.7em;
+}
+
+.cake-tier-digits {
+  display: flex;
+  direction: ltr;
+  gap: 0.05em;
+  padding-top: 0.3em;
+}
+
+.cake-tier-label {
+  padding-top: 0.3em;
+  font-size: 0.78em;
+  font-weight: 600;
+  color: var(--champagne);
+}
+
+.cake-tier .roll-window {
+  --roll-h: 1.75em;
+  width: 0.72em;
+  font-size: 1.45em;
+  color: var(--emerald-deep);
+}
+
+.cake-tier-days .roll-window {
+  font-size: 1.7em;
+}
+
+.cake-tier .roll-window::after {
+  background: linear-gradient(
+    180deg,
+    var(--tier-bg) 0%,
+    transparent 26%,
+    transparent 74%,
+    var(--tier-bg) 100%
+  );
+}
+
+.cake-tier.jiggle-a {
+  animation: jiggle-a 0.62s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+.cake-tier.jiggle-b {
+  animation: jiggle-b 0.62s cubic-bezier(0.3, 0.7, 0.4, 1);
+}
+
+@keyframes jiggle-a {
+  0% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.05, 0.9);
+  }
+  50% {
+    transform: scale(0.97, 1.05);
+  }
+  75% {
+    transform: scale(1.015, 0.985);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+@keyframes jiggle-b {
+  0% {
+    transform: scale(1, 1);
+  }
+  25% {
+    transform: scale(1.05, 0.9);
+  }
+  50% {
+    transform: scale(0.97, 1.05);
+  }
+  75% {
+    transform: scale(1.015, 0.985);
+  }
+  100% {
+    transform: scale(1, 1);
+  }
+}
+
+.cake-plate {
+  width: 18.5em;
+  height: 0.8em;
+  margin-top: -0.15em;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #ffffff 0%, #e7e1d4 100%);
+  box-shadow: 0 0.35em 0.7em rgba(20, 36, 31, 0.1);
+}
+
+.cake-hint {
+  margin: 0.55rem 0 0;
+  text-align: center;
+  font-size: 0.7rem;
+  color: var(--muted);
+}
+
+.ring-stage {
+  height: min(62vh, 30rem);
+  overflow: hidden;
+  border: 1px solid var(--line);
+  border-radius: 1.5rem;
+  background: #f3f0ea;
+  box-shadow: var(--shadow-soft);
+  touch-action: none;
+}
+
+.ring-canvas {
+  width: 100%;
+  height: 100%;
+}
+
+.ring-canvas canvas {
+  display: block;
+  cursor: grab;
+}
+
+.ring-canvas canvas:active {
+  cursor: grabbing;
+}
+
+.ring-media {
+  display: block;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 1.1rem;
+  object-fit: cover;
+  box-shadow: var(--shadow-soft);
+}
+
+video.ring-media {
+  aspect-ratio: auto;
+  background: #000;
+}
+
+.journey {
+  margin-top: 1rem;
+  padding-inline: 0.4rem;
+}
+
+.journey-track {
+  position: relative;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: rgba(21, 74, 60, 0.1);
+}
+
+.journey-fill {
+  height: 100%;
+  border-radius: 9999px;
+  background: linear-gradient(270deg, #1f6b57, #3d9a7a);
+}
+
+.journey-runner {
+  position: absolute;
+  top: 50%;
+  width: 0.95rem;
+  height: 0.95rem;
+  border: 2px solid #fff;
+  border-radius: 9999px;
+  background: var(--emerald);
+  box-shadow: 0 2px 6px rgba(21, 74, 60, 0.3);
+  translate: 50% -50%;
+}
+
+.journey-goal {
+  position: absolute;
+  top: 50%;
+  inset-inline-end: -0.35rem;
+  width: 1.15rem;
+  height: 1.15rem;
+  color: #e2607a;
+  translate: 0 -50%;
+}
+
+.journey-goal svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.journey-text {
+  margin: 0.45rem 0 0;
+  text-align: center;
+  font-size: 0.75rem;
   color: var(--muted);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-fade-in,
-  .animate-scale-in {
+  .animate-scale-in,
+  .cake-sprinkle,
+  .cake-topper,
+  .cake-tier.jiggle-a,
+  .cake-tier.jiggle-b {
     animation: none;
   }
 

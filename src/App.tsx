@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, Suspense, useState } from 'react'
 import { ConfirmDialog } from './components/ConfirmDialog'
 import { ExpenseFormModal } from './components/ExpenseFormModal'
 import { ExpensesTable } from './components/ExpensesTable'
@@ -14,7 +14,9 @@ import { useGuests } from './hooks/useGuests'
 import type { Expense, ExpenseFormValues } from './types/expense'
 import { guestFullName, type Guest, type GuestFormValues } from './types/guest'
 
-type Tab = 'home' | 'expenses' | 'guests'
+const RingPage = lazy(() => import('./components/RingPage'))
+
+type Tab = 'home' | 'expenses' | 'guests' | 'ring'
 
 export default function App() {
   return (
@@ -65,12 +67,21 @@ function Dashboard({
       </header>
 
       {tab === 'home' && (
-        <HomePage onOpenBudget={() => setTab('expenses')} onOpenGuests={() => setTab('guests')} />
+        <HomePage
+          onOpenBudget={() => setTab('expenses')}
+          onOpenGuests={() => setTab('guests')}
+          onOpenRing={() => setTab('ring')}
+        />
       )}
       {tab === 'expenses' && <ExpensesPage userId={userId} showDeleted={showDeleted} />}
       {tab === 'guests' && <GuestsPage userId={userId} showDeleted={showDeleted} />}
+      {tab === 'ring' && (
+        <Suspense fallback={<LoadingPanel label="טוען את הטבעת…" />}>
+          <RingPage />
+        </Suspense>
+      )}
 
-      {tab !== 'home' && (
+      {(tab === 'expenses' || tab === 'guests') && (
         <button
           type="button"
           onClick={() => setShowDeleted((v) => !v)}
