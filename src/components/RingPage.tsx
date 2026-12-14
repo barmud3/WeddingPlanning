@@ -1,5 +1,3 @@
-import ringSide from '../assets/ring-side.png'
-import ringTop from '../assets/ring-top.png'
 import { RingViewer } from './RingViewer'
 
 export function RingPage() {
@@ -25,10 +23,6 @@ export function RingPage() {
           loop
           preload="metadata"
         />
-        <div className="grid grid-cols-2 gap-3">
-          <img className="ring-media" src={ringTop} alt="הטבעת מלמעלה" />
-          <img className="ring-media bg-white object-contain" src={ringSide} alt="הטבעת מהצד" />
-        </div>
       </section>
     </div>
   )

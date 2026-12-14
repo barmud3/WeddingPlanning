@@ -4,10 +4,10 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js'
 
 /* All sizes in millimetres. The band lies in the XY plane (finger along Z), head on +Y. */
-const BAND_INNER = 8.15
+const BAND_INNER = 8.5
 const BAND_OUTER = 9.75
-const BAND_HALF_W = 0.95
-const BAND_CORNER = 0.42
+const BAND_HALF_W = 0.82
+const BAND_CORNER = 0.36
 const BAND_FLAT = BAND_HALF_W - BAND_CORNER
 const CENTER_R = 3.4
 const GIRDLE_Y = BAND_OUTER + CENTER_R * 0.86 + 0.35
@@ -43,7 +43,7 @@ function bandGeometry() {
       pts.push(new THREE.Vector2(cx + Math.cos(a) * r, cy + Math.sin(a) * r))
     }
   }
-  const ci = 0.45
+  const ci = 0.4
   arc(BAND_OUTER - BAND_CORNER, BAND_FLAT, BAND_CORNER, 0, Math.PI / 2)
   arc(BAND_INNER + ci, BAND_HALF_W - ci, ci, Math.PI / 2, Math.PI)
   arc(BAND_INNER + ci, -(BAND_HALF_W - ci), ci, Math.PI, Math.PI * 1.5)
@@ -174,10 +174,10 @@ type Flat = [number, number]
 
 const VINE_ORIGIN_DEG = 52.5
 
-/** `x` is measured across the face as seen in the photo (its right edge is -z). */
+/** `x` is measured across the face as seen in the photo (its right edge is -z), traced on a 1.9mm-wide band. */
 function reliefPoint(side: number, s: number, x: number, height: number) {
   const deg = VINE_ORIGIN_DEG + arcToDeg(s)
-  const z = -x
+  const z = -x * (BAND_HALF_W / 0.95)
   return surfacePoint(side, deg, z).add(surfaceNormal(side, deg, z).multiplyScalar(height))
 }
 

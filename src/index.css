@@ -658,6 +658,10 @@ textarea {
 
 video.ring-media {
   aspect-ratio: auto;
+  width: auto;
+  max-width: min(100%, 22rem);
+  max-height: 24rem;
+  justify-self: center;
   background: #000;
 }
 
