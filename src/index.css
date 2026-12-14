@@ -366,7 +366,7 @@ textarea {
   overflow: hidden;
   border: 0;
   border-radius: 1.2rem;
-  padding: 3.6em 0 0.4em;
+  padding: 4.6em 0 0.4em;
   font-size: 16px;
   cursor: pointer;
   background: radial-gradient(ellipse at 50% 100%, #fbf3e4 0%, rgba(251, 243, 228, 0) 70%);
@@ -403,9 +403,9 @@ textarea {
 
 .cake-topper {
   position: absolute;
-  top: 0.35em;
+  top: 0.49em;
   left: 50%;
-  width: 3.4em;
+  width: 4.4em;
   translate: -50% 0;
   transform-origin: 50% 100%;
   animation: topper-sway 3.2s ease-in-out infinite alternate;
@@ -417,10 +417,101 @@ textarea {
   overflow: visible;
 }
 
-.cake-topper .leg line {
+.cake-topper .leg line,
+.cake-topper .leg polyline {
+  fill: none;
   stroke: #2a2a2a;
   stroke-width: 2.6;
   stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+/* Proposal: he kneels and offers the ring, then she gasps. */
+.groom-upper {
+  transition: transform 0.5s cubic-bezier(0.3, 1.3, 0.5, 1);
+}
+
+.groom-stand-legs,
+.groom-hand-arm,
+.bride-calm {
+  transition: opacity 0.2s;
+}
+
+.groom-kneel-legs,
+.bride-surprised {
+  opacity: 0;
+  transition: opacity 0.2s;
+}
+
+.groom-ring-arm {
+  opacity: 0;
+  transform: scale(0.2);
+  transform-box: fill-box;
+  transform-origin: 0% 100%;
+  transition:
+    opacity 0.2s,
+    transform 0.4s cubic-bezier(0.3, 1.6, 0.5, 1);
+}
+
+.is-proposing .groom-upper {
+  transform: translate(1px, 6px);
+}
+
+.is-proposing .groom-stand-legs,
+.is-proposing .groom-hand-arm {
+  opacity: 0;
+}
+
+.is-proposing .groom-kneel-legs {
+  opacity: 1;
+  transition-delay: 0.15s;
+}
+
+.is-proposing .groom-ring-arm {
+  opacity: 1;
+  transform: scale(1);
+  transition-delay: 0.55s;
+}
+
+.is-proposing .bride-calm {
+  opacity: 0;
+  transition-delay: 0.95s;
+}
+
+.is-proposing .bride-surprised {
+  opacity: 1;
+  transition-delay: 0.95s;
+}
+
+.is-proposing .bride {
+  animation: bride-gasp 0.45s 0.95s ease-out;
+}
+
+.ring-sparkle {
+  transform-box: fill-box;
+  transform-origin: 50% 70%;
+  animation: ring-twinkle 0.7s ease-in-out infinite alternate;
+}
+
+@keyframes bride-gasp {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  40% {
+    transform: translateY(-2.5px);
+  }
+}
+
+@keyframes ring-twinkle {
+  from {
+    opacity: 0.6;
+    transform: scale(0.8);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1.3);
+  }
 }
 
 @keyframes topper-sway {
@@ -616,11 +707,127 @@ textarea {
   box-shadow: 0 0.35em 0.7em rgba(20, 36, 31, 0.1);
 }
 
-.cake-hint {
+.cake-hint,
+.cake-song {
+  min-height: 4.6rem;
   margin: 0.55rem 0 0;
   text-align: center;
+}
+
+.cake-hint {
   font-size: 0.7rem;
   color: var(--muted);
+}
+
+.cake-song-title {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  font-size: 0.72rem;
+  color: var(--muted);
+  animation: verse-in 0.4s ease-out both;
+}
+
+.cake-eq {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 0.75rem;
+}
+
+.cake-eq i {
+  width: 3px;
+  height: 100%;
+  border-radius: 2px;
+  background: var(--emerald);
+  transform-origin: 50% 100%;
+  animation: eq-bounce 0.9s ease-in-out infinite alternate;
+}
+
+.cake-eq i:nth-child(2) {
+  animation-delay: -0.3s;
+}
+
+.cake-eq i:nth-child(3) {
+  animation-delay: -0.6s;
+}
+
+@keyframes eq-bounce {
+  from {
+    transform: scaleY(0.25);
+  }
+  to {
+    transform: scaleY(1);
+  }
+}
+
+.cake-lyric {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  box-sizing: border-box;
+  max-width: calc(100% - 1rem);
+  margin: 0.45rem auto 0;
+  border: 1px solid rgba(201, 162, 77, 0.35);
+  border-radius: 1.2rem;
+  padding: 0.45rem 0.9rem;
+  font-family: 'Frank Ruhl Libre', Georgia, serif;
+  font-size: clamp(0.95rem, 3.8vw, 1.12rem);
+  font-weight: 700;
+  line-height: 1.35;
+  color: var(--emerald-deep);
+  background: linear-gradient(135deg, #fff7ea, #fdeef0);
+  box-shadow:
+    0 0.35rem 1rem rgba(201, 162, 77, 0.18),
+    0 0 0 0.25rem rgba(253, 238, 240, 0.5);
+  animation:
+    verse-in 0.45s ease-out both,
+    lyric-glow 2.4s 0.45s ease-in-out infinite alternate;
+}
+
+.cake-note {
+  font-size: 0.95rem;
+  color: #c9a24d;
+  animation: note-bob 1.2s ease-in-out infinite alternate;
+}
+
+.cake-note:last-child {
+  animation-delay: -0.6s;
+}
+
+@keyframes lyric-glow {
+  from {
+    box-shadow:
+      0 0.35rem 1rem rgba(201, 162, 77, 0.18),
+      0 0 0 0.25rem rgba(253, 238, 240, 0.5);
+  }
+  to {
+    box-shadow:
+      0 0.35rem 1.3rem rgba(226, 96, 122, 0.22),
+      0 0 0 0.4rem rgba(253, 238, 240, 0.8);
+  }
+}
+
+@keyframes note-bob {
+  from {
+    transform: translateY(0.12rem) rotate(-8deg);
+  }
+  to {
+    transform: translateY(-0.18rem) rotate(8deg);
+  }
+}
+
+@keyframes verse-in {
+  from {
+    opacity: 0;
+    transform: translateY(0.4rem);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
 }
 
 .ring-stage {
@@ -665,65 +872,17 @@ video.ring-media {
   background: #000;
 }
 
-.journey {
-  margin-top: 1rem;
-  padding-inline: 0.4rem;
-}
-
-.journey-track {
-  position: relative;
-  height: 0.5rem;
-  border-radius: 9999px;
-  background: rgba(21, 74, 60, 0.1);
-}
-
-.journey-fill {
-  height: 100%;
-  border-radius: 9999px;
-  background: linear-gradient(270deg, #1f6b57, #3d9a7a);
-}
-
-.journey-runner {
-  position: absolute;
-  top: 50%;
-  width: 0.95rem;
-  height: 0.95rem;
-  border: 2px solid #fff;
-  border-radius: 9999px;
-  background: var(--emerald);
-  box-shadow: 0 2px 6px rgba(21, 74, 60, 0.3);
-  translate: 50% -50%;
-}
-
-.journey-goal {
-  position: absolute;
-  top: 50%;
-  inset-inline-end: -0.35rem;
-  width: 1.15rem;
-  height: 1.15rem;
-  color: #e2607a;
-  translate: 0 -50%;
-}
-
-.journey-goal svg {
-  display: block;
-  width: 100%;
-  height: 100%;
-}
-
-.journey-text {
-  margin: 0.45rem 0 0;
-  text-align: center;
-  font-size: 0.75rem;
-  color: var(--muted);
-}
-
 @media (prefers-reduced-motion: reduce) {
   .animate-fade-up,
   .animate-fade-in,
   .animate-scale-in,
   .cake-sprinkle,
   .cake-topper,
+  .ring-sparkle,
+  .cake-lyric,
+  .cake-note,
+  .cake-eq i,
+  .is-proposing .bride,
   .cake-tier.jiggle-a,
   .cake-tier.jiggle-b {
     animation: none;
